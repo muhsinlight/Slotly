@@ -1,7 +1,9 @@
 package com.slotly.api.module.waitlist.service.impl;
 
+import com.slotly.api.common.exception.ApiException;
 import com.slotly.api.module.booking.dto.response.AppointmentResponse;
 import com.slotly.api.module.booking.entity.Appointment;
+import com.slotly.api.module.booking.mapper.AppointmentMapper;
 import com.slotly.api.module.booking.service.AppointmentReservation;
 import com.slotly.api.module.booking.service.AvailabilityService;
 import com.slotly.api.module.booking.service.BookingCapacityService;
@@ -15,18 +17,12 @@ import com.slotly.api.module.waitlist.dto.request.WaitlistRequest;
 import com.slotly.api.module.waitlist.dto.response.WaitlistResponse;
 import com.slotly.api.module.waitlist.entity.WaitlistEntry;
 import com.slotly.api.module.waitlist.entity.WaitlistStatus;
+import com.slotly.api.module.waitlist.mapper.WaitlistMapper;
 import com.slotly.api.module.waitlist.repository.WaitlistRepository;
-import com.slotly.api.module.waitlist.service.WaitlistService;
 import com.slotly.api.module.waitlist.service.WaitlistQueue;
+import com.slotly.api.module.waitlist.service.WaitlistService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.http.HttpStatus;
-import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import com.slotly.api.common.exception.ApiException;
-
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -34,6 +30,11 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class WaitlistServiceImpl implements WaitlistService {
@@ -102,7 +103,7 @@ public class WaitlistServiceImpl implements WaitlistService {
 
         User customer = users.findById(customerId).orElseThrow(() -> notFound("Customer not found"));
         WaitlistEntry entry = waitlist.save(new WaitlistEntry(customer, place, offering, startsAt, endsAt));
-        return WaitlistResponse.from(entry, availability.timeZone());
+        return WaitlistMapper.toResponse(entry, availability.timeZone());
     }
 
     @Transactional(readOnly = true)
@@ -111,7 +112,7 @@ public class WaitlistServiceImpl implements WaitlistService {
         var timeZone = availability.timeZone();
         return waitlist.findByCustomerIdOrderByCreatedAtDesc(customerId)
             .stream()
-            .map(entry -> WaitlistResponse.at(entry, now, timeZone))
+            .map(entry -> WaitlistMapper.at(entry, now, timeZone))
             .toList();
     }
 
@@ -133,7 +134,7 @@ public class WaitlistServiceImpl implements WaitlistService {
             throw new ApiException(HttpStatus.CONFLICT, exception.getMessage());
         }
         entry.changeStatus(WaitlistStatus.ACCEPTED);
-        return AppointmentResponse.from(appointment, availability.timeZone());
+        return AppointmentMapper.toResponse(appointment, availability.timeZone());
     }
 
     @Transactional(noRollbackFor = ApiException.class)
@@ -145,7 +146,7 @@ public class WaitlistServiceImpl implements WaitlistService {
         }
         entry.changeStatus(WaitlistStatus.DECLINED);
         queue.fillReleasedWindow(entry.getPlace(), entry.getRequestedStartsAt(), entry.getRequestedEndsAt());
-        return WaitlistResponse.from(entry, availability.timeZone());
+        return WaitlistMapper.toResponse(entry, availability.timeZone());
     }
 
     @Transactional(noRollbackFor = ApiException.class)

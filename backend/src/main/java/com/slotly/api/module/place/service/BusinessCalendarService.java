@@ -1,22 +1,18 @@
 package com.slotly.api.module.place.service;
 
+import com.slotly.api.common.exception.ApiException;
 import com.slotly.api.module.booking.entity.AppointmentStatus;
 import com.slotly.api.module.booking.repository.AppointmentRepository;
 import com.slotly.api.module.place.dto.request.CalendarExceptionRequest;
 import com.slotly.api.module.place.dto.response.CalendarExceptionResponse;
 import com.slotly.api.module.place.entity.CalendarException;
 import com.slotly.api.module.place.entity.Place;
+import com.slotly.api.module.place.mapper.CalendarExceptionMapper;
 import com.slotly.api.module.place.repository.BusinessHourRepository;
 import com.slotly.api.module.place.repository.CalendarExceptionRepository;
 import com.slotly.api.module.place.repository.PlaceRepository;
 import com.slotly.api.module.waitlist.entity.WaitlistStatus;
 import com.slotly.api.module.waitlist.repository.WaitlistRepository;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import com.slotly.api.common.exception.ApiException;
-
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
@@ -29,6 +25,10 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class BusinessCalendarService {
@@ -101,7 +101,7 @@ public class BusinessCalendarService {
     @Transactional(readOnly = true)
     public List<CalendarExceptionResponse> list(UUID ownerId, UUID placeId) {
         requireOwner(ownerId, placeId, false);
-        return exceptions.findByPlaceIdOrderByDateAsc(placeId).stream().map(CalendarExceptionResponse::from).toList();
+        return exceptions.findByPlaceIdOrderByDateAsc(placeId).stream().map(CalendarExceptionMapper::toResponse).toList();
     }
 
     @Transactional
@@ -120,7 +120,7 @@ public class BusinessCalendarService {
         exception.update(request.closed(), request.opensAt(), request.closesAt());
         exceptions.saveAndFlush(exception);
         validateCommitments(placeId);
-        return CalendarExceptionResponse.from(exception);
+        return CalendarExceptionMapper.toResponse(exception);
     }
 
     @Transactional

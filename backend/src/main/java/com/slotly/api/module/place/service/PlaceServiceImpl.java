@@ -1,6 +1,7 @@
 package com.slotly.api.module.place.service;
 
 import com.slotly.api.common.aop.OwnedPlace;
+import com.slotly.api.common.exception.ApiException;
 import com.slotly.api.module.booking.service.BookingCapacityService;
 import com.slotly.api.module.place.dto.request.BusinessHourRequest;
 import com.slotly.api.module.place.dto.request.OfferingRequest;
@@ -12,19 +13,20 @@ import com.slotly.api.module.place.entity.BusinessHour;
 import com.slotly.api.module.place.entity.Offering;
 import com.slotly.api.module.place.entity.OfferingKind;
 import com.slotly.api.module.place.entity.Place;
+import com.slotly.api.module.place.mapper.BusinessHourMapper;
+import com.slotly.api.module.place.mapper.OfferingMapper;
+import com.slotly.api.module.place.mapper.PlaceMapper;
 import com.slotly.api.module.place.repository.BusinessHourRepository;
 import com.slotly.api.module.place.repository.OfferingRepository;
 import com.slotly.api.module.place.repository.PlaceRepository;
 import com.slotly.api.module.user.entity.User;
 import com.slotly.api.module.user.repository.UserRepository;
 import com.slotly.api.module.waitlist.service.WaitlistQueue;
+import java.util.List;
+import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import com.slotly.api.common.exception.ApiException;
-
-import java.util.List;
-import java.util.UUID;
 
 @Service
 public class PlaceServiceImpl implements PlaceService {
@@ -121,7 +123,7 @@ public class PlaceServiceImpl implements PlaceService {
         if (!requirePlace(placeId).isActive()) {
             throw notFound("Place not found");
         }
-        return offerings.findByPlaceIdAndActiveTrue(placeId).stream().map(OfferingResponse::from).toList();
+        return offerings.findByPlaceIdAndActiveTrue(placeId).stream().map(OfferingMapper::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
@@ -130,7 +132,7 @@ public class PlaceServiceImpl implements PlaceService {
 
         return offerings.findByPlaceIdOrderByNameAsc(placeId)
             .stream()
-            .map(OfferingResponse::from)
+            .map(OfferingMapper::toResponse)
             .toList();
     }
 
@@ -148,7 +150,7 @@ public class PlaceServiceImpl implements PlaceService {
             request.kind(),
             request.active()
         );
-        return OfferingResponse.from(offerings.save(offering));
+        return OfferingMapper.toResponse(offerings.save(offering));
     }
 
     @Transactional
@@ -171,7 +173,7 @@ public class PlaceServiceImpl implements PlaceService {
             request.kind(),
             request.active()
         );
-        return OfferingResponse.from(offering);
+        return OfferingMapper.toResponse(offering);
     }
 
     @Transactional
@@ -195,7 +197,7 @@ public class PlaceServiceImpl implements PlaceService {
         requirePlace(placeId);
         return hours.findByPlaceIdOrderByDayOfWeekAscOpensAtAsc(placeId)
             .stream()
-            .map(BusinessHourResponse::from)
+            .map(BusinessHourMapper::toResponse)
             .toList();
     }
 
@@ -215,7 +217,7 @@ public class PlaceServiceImpl implements PlaceService {
         if (overlaps) {
             throw new ApiException(HttpStatus.CONFLICT, "Business hour overlaps an existing interval");
         }
-        return BusinessHourResponse.from(
+        return BusinessHourMapper.toResponse(
             hours.save(new BusinessHour(place, request.dayOfWeek(), request.opensAt(), request.closesAt()))
         );
     }
@@ -226,7 +228,7 @@ public class PlaceServiceImpl implements PlaceService {
     }
 
     private PlaceResponse toResponse(Place place) {
-        return PlaceResponse.from(place, calendar.timeZone());
+        return PlaceMapper.toResponse(place, calendar.timeZone());
     }
 
     private void validateOffering(OfferingRequest request) {
