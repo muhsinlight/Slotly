@@ -1,8 +1,13 @@
 package com.slotly.api;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
 import com.slotly.api.module.booking.controller.AdminOverviewController;
 import com.slotly.api.module.booking.dto.response.AppointmentResponse;
 import com.slotly.api.module.booking.entity.Appointment;
+import com.slotly.api.module.booking.mapper.AppointmentMapper;
 import com.slotly.api.module.booking.repository.AppointmentRepository;
 import com.slotly.api.module.booking.service.AvailabilityService;
 import com.slotly.api.module.place.entity.BusinessHour;
@@ -11,9 +16,9 @@ import com.slotly.api.module.place.entity.OfferingKind;
 import com.slotly.api.module.place.entity.Place;
 import com.slotly.api.module.user.entity.User;
 import com.slotly.api.module.user.entity.UserRole;
-import com.slotly.api.module.waitlist.dto.response.WaitlistResponse;
 import com.slotly.api.module.waitlist.entity.WaitlistEntry;
 import com.slotly.api.module.waitlist.entity.WaitlistStatus;
+import com.slotly.api.module.waitlist.mapper.WaitlistMapper;
 import com.slotly.api.module.waitlist.repository.WaitlistRepository;
 import com.slotly.api.module.waitlist.service.WaitlistService;
 import jakarta.persistence.EntityManager;
@@ -35,10 +40,6 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest(properties = "spring.jpa.properties.hibernate.generate_statistics=true")
 @ActiveProfiles("integration-test")
@@ -153,7 +154,7 @@ class ListFetchPlanIntegrationTests {
 
         var rows = appointments.findByCustomerIdOrderByStartsAtDesc(customerId);
         entityManager.clear();
-        var responses = rows.stream().map(AppointmentResponse::from).toList();
+        var responses = rows.stream().map(AppointmentMapper::toResponse).toList();
 
         assertEquals(size, responses.size());
         assertEquals(START.plusSeconds((size - 1) * 3600L), responses.getFirst().startsAt());
@@ -175,7 +176,7 @@ class ListFetchPlanIntegrationTests {
         var rows = appointments.findByPlaceIdAndStartsAtGreaterThanEqualAndStartsAtLessThanOrderByStartsAt(
             placeId, START, START.plusSeconds(size * 3600L));
         entityManager.clear();
-        var responses = rows.stream().map(AppointmentResponse::from).toList();
+        var responses = rows.stream().map(AppointmentMapper::toResponse).toList();
 
         assertEquals(size, responses.size());
         assertEquals(START, responses.getFirst().startsAt());
@@ -197,7 +198,7 @@ class ListFetchPlanIntegrationTests {
 
         var rows = waitlist.findByCustomerIdOrderByCreatedAtDesc(customerId);
         entityManager.clear();
-        var responses = rows.stream().map(WaitlistResponse::from).toList();
+        var responses = rows.stream().map(WaitlistMapper::toResponse).toList();
 
         assertEquals(size, responses.size());
         assertFalse(responses.getFirst().placeName().isBlank());

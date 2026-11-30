@@ -1,10 +1,12 @@
 package com.slotly.api.module.booking.service.impl;
 
 import com.slotly.api.common.aop.OwnedPlace;
+import com.slotly.api.common.exception.ApiException;
 import com.slotly.api.module.booking.dto.request.AppointmentRequest;
 import com.slotly.api.module.booking.dto.response.AppointmentResponse;
 import com.slotly.api.module.booking.entity.Appointment;
 import com.slotly.api.module.booking.entity.AppointmentStatus;
+import com.slotly.api.module.booking.mapper.AppointmentMapper;
 import com.slotly.api.module.booking.repository.AppointmentRepository;
 import com.slotly.api.module.booking.service.AppointmentReservation;
 import com.slotly.api.module.booking.service.AvailabilityService;
@@ -19,16 +21,14 @@ import com.slotly.api.module.user.repository.UserRepository;
 import com.slotly.api.module.waitlist.service.WaitlistQueue;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import com.slotly.api.common.exception.ApiException;
-
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class BookingServiceImpl implements BookingService {
@@ -73,7 +73,7 @@ public class BookingServiceImpl implements BookingService {
         Offering offering = requireOffering(request.offeringId());
         User customer = users.findById(customerId).orElseThrow(() -> notFound("Customer not found"));
         Appointment appointment = reservations.reserve(customer, place, offering, request.startsAt(), null);
-        return AppointmentResponse.from(appointment, availability.timeZone());
+        return AppointmentMapper.toResponse(appointment, availability.timeZone());
     }
 
     @Transactional(readOnly = true)
@@ -81,7 +81,7 @@ public class BookingServiceImpl implements BookingService {
         var timeZone = availability.timeZone();
         return appointments.findByCustomerIdOrderByStartsAtDesc(customerId)
             .stream()
-            .map(appointment -> AppointmentResponse.from(appointment, timeZone))
+            .map(appointment -> AppointmentMapper.toResponse(appointment, timeZone))
             .toList();
     }
 
@@ -122,7 +122,7 @@ public class BookingServiceImpl implements BookingService {
             throw new ApiException(HttpStatus.CONFLICT, "Only upcoming confirmed appointments can be rescheduled");
         }
         if (appointment.getStartsAt().equals(startsAt)) {
-            return AppointmentResponse.from(appointment, availability.timeZone());
+            return AppointmentMapper.toResponse(appointment, availability.timeZone());
         }
         Offering offering = appointment.getOffering();
         availability.ensureBookableOffering(place, offering);
@@ -144,7 +144,7 @@ public class BookingServiceImpl implements BookingService {
         appointment.reschedule(startsAt);
         entityManager.flush();
         queue.fillReleasedWindow(place, oldStart, oldEnd);
-        return AppointmentResponse.from(appointment, availability.timeZone());
+        return AppointmentMapper.toResponse(appointment, availability.timeZone());
     }
 
     @Transactional(readOnly = true)
@@ -160,7 +160,7 @@ public class BookingServiceImpl implements BookingService {
                 to
             )
             .stream()
-            .map(appointment -> AppointmentResponse.from(appointment, timeZone))
+            .map(appointment -> AppointmentMapper.toResponse(appointment, timeZone))
             .toList();
     }
 
@@ -181,7 +181,7 @@ public class BookingServiceImpl implements BookingService {
         } catch (IllegalStateException exception) {
             throw new ApiException(HttpStatus.CONFLICT, exception.getMessage());
         }
-        return AppointmentResponse.from(appointment, availability.timeZone());
+        return AppointmentMapper.toResponse(appointment, availability.timeZone());
     }
 
     private Offering requireOffering(UUID id) {
