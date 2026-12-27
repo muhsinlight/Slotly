@@ -18,7 +18,9 @@ import { ApiError } from '../lib/api'
 const appointments = ref<Appointment[]>([])
 const loading = ref(true)
 const error = ref('')
-const busyId = ref('')
+const cancellingId = ref('')
+const reschedulingId = ref('')
+const busy = computed(() => !!cancellingId.value || !!reschedulingId.value)
 const editingId = ref('')
 const editingPlace = ref<Place | null>(null)
 const selectedDate = ref('')
@@ -61,11 +63,11 @@ async function loadAppointments(): Promise<void> {
 }
 
 async function cancelAppointment(appointment: Appointment): Promise<void> {
-  if (busyId.value) return
+  if (busy.value) return
   const date = formatDateTime(appointment.startsAt, zoneOf(appointment))
   if (!window.confirm(`${appointment.placeName} · ${appointment.offeringName}\n${date}\n\nBu randevuyu iptal etmek istiyor musun?`)) return
 
-  busyId.value = appointment.id
+  cancellingId.value = appointment.id
   error.value = ''
   try {
     await cancelRequest(appointment.id)
@@ -73,12 +75,12 @@ async function cancelAppointment(appointment: Appointment): Promise<void> {
   } catch (cause) {
     error.value = (cause as Error).message
   } finally {
-    busyId.value = ''
+    cancellingId.value = ''
   }
 }
 
 async function startReschedule(appointment: Appointment): Promise<void> {
-  if (busyId.value) return
+  if (busy.value) return
   editingId.value = appointment.id
   editingPlace.value = null
   availableSlots.value = []
@@ -128,8 +130,8 @@ async function loadRescheduleSlots(appointment: Appointment, knownPlace?: Place)
 }
 
 async function confirmReschedule(appointment: Appointment): Promise<void> {
-  if (busyId.value || !selectedSlot.value) return
-  busyId.value = appointment.id
+  if (busy.value || !selectedSlot.value) return
+  reschedulingId.value = appointment.id
   editError.value = ''
   try {
     await rescheduleAppointment(appointment.id, selectedSlot.value)
@@ -141,7 +143,7 @@ async function confirmReschedule(appointment: Appointment): Promise<void> {
     editError.value = cause instanceof ApiError && cause.status === 409
       ? 'Bu saat artık uygun değil. Yeni bir saat seç.' : (cause as Error).message
   } finally {
-    busyId.value = ''
+    reschedulingId.value = ''
   }
 }
 
@@ -175,15 +177,15 @@ onMounted(loadAppointments)
             <small>{{ item.placeName }} · {{ formatDateTime(item.startsAt, zoneOf(item)) }}</small>
           </div>
           <span class="status" :class="item.status.toLowerCase()">{{ appointmentStatusLabels[item.status] }}</span>
-          <button v-if="filter === 'upcoming'" class="text-button cancel" :disabled="busyId === item.id" @click="cancelAppointment(item)">
-            {{ busyId === item.id ? 'İptal ediliyor…' : 'İptal et' }}
+          <button v-if="filter === 'upcoming'" class="text-button cancel" :disabled="busy" @click="cancelAppointment(item)">
+            {{ cancellingId === item.id ? 'İptal ediliyor…' : 'İptal et' }}
           </button>
-          <button v-if="filter === 'upcoming'" class="text-button" :disabled="!!busyId" @click="startReschedule(item)">Saat değiştir</button>
+          <button v-if="filter === 'upcoming'" class="text-button" :disabled="busy" @click="startReschedule(item)">Saat değiştir</button>
           <div v-if="filter === 'upcoming' && editingId === item.id" class="reschedule-form">
-            <label>Yeni tarih <input v-model="selectedDate" type="date" :min="firstDate" :disabled="loadingSlots" @change="loadRescheduleSlots(item)" /></label>
+            <label>Yeni tarih <input v-model="selectedDate" type="date" :min="firstDate" :disabled="loadingSlots || busy" @change="loadRescheduleSlots(item)" /></label>
             <p v-if="loadingSlots" class="empty" role="status">Saatler yükleniyor…</p>
             <label v-else>Yeni saat
-              <select v-model="selectedSlot" :disabled="!availableSlots.length">
+              <select v-model="selectedSlot" :disabled="!availableSlots.length || busy">
                 <option value="">Saat seç</option>
                 <option v-for="slot in availableSlots" :key="slot" :value="slot">{{ timeFormatter(slot, placeTimeZone).format(new Date(slot)) }}</option>
               </select>
@@ -191,8 +193,10 @@ onMounted(loadAppointments)
             <p v-if="!loadingSlots && !availableSlots.length" class="empty">Bu tarihte uygun saat yok.</p>
             <p v-if="editError" class="booking-error" role="alert">{{ editError }}</p>
             <div class="reschedule-actions">
-              <button type="button" class="button primary" :disabled="!selectedSlot || !!busyId" @click="confirmReschedule(item)">Yeni saati onayla</button>
-              <button type="button" class="text-button" @click="editingId = ''">Vazgeç</button>
+              <button type="button" class="button primary" :disabled="!selectedSlot || busy" @click="confirmReschedule(item)">
+                {{ reschedulingId === item.id ? 'Saat değiştiriliyor…' : 'Yeni saati onayla' }}
+              </button>
+              <button type="button" class="text-button" :disabled="busy" @click="editingId = ''">Vazgeç</button>
             </div>
           </div>
         </article>
